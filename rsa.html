@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>RSA Algorithm</title>
+    <style>
+        body { font-family: monospace; max-width: 700px; margin: 20px auto; background: #dcbfbf; }
+        .box { border: 2px solid #423f3f; padding: 15px; margin-bottom: 10px; background: #fff; }
+        .step-log { font-size: 0.85rem; color: #555; background: #eee; padding: 10px; margin-top: 10px; border-left: 3px solid #000; }
+        input { padding: 5px; }
+        button { cursor: pointer; font-weight: bold; }
+        .res { color: rgb(94, 74, 133); font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h2>RSA Algorithm</h2>
+    <!-- Key Gen -->
+    <div class="box">
+        <b>1. Key Generation:</b><br>
+        P: <input type="number" id="p" value="17" style="width:50px"> 
+        Q: <input type="number" id="q" value="23" style="width:50px">
+        <button onclick="generate()">Generate Keys</button>
+        
+        <div id="gen-steps" class="step-log">Key steps will appear here...</div>
+        
+        <div id="key-out" style="margin-top:5px; font-weight:bold;"></div>
+    </div>
+    <!-- Encryption -->
+    <div class="box">
+        <b>2. Encryption:</b><br>
+        Text: <input type="text" id="msg" value="HI">
+        <button onclick="encrypt()">Encrypt</button>
+        <div id="enc-steps" class="step-log">Steps will appear here...</div>
+        <p>Final Ciphertext: <span id="cipher-out" class="res"></span></p>
+    </div>
+    <!-- Decryption -->
+    <div class="box">
+        <b>3. Decryption:</b><br>
+        Cipher: <input type="text" id="cipher-in">
+        <button onclick="decrypt()">Decrypt</button>
+        <div id="dec-steps" class="step-log">Steps will appear here...</div>
+        <p>Final Message: <span id="plain-out" class="res"></span></p>
+    </div>
+<script>
+    let n, e, d;
+    const alpha = "ABCDEFGHIJKLMNOPQRSTUVWXYZ ";
+    // Math Functions
+    const gcd = (a, b) => b === 0n ? a : gcd(b, a % b); 
+    function modInverse(e, phi) {
+        let [m0, x0, x1] = [phi, 0n, 1n];
+        while (e > 1n) {
+            let q = e / phi;
+            [phi, e] = [e % phi, phi];
+            [x0, x1] = [x1 - q * x0, x0];
+        }
+        return x1 < 0n ? x1 + m0 : x1;
+    }
+    function modPow(base, exp, mod) {
+        let res = 1n;
+        base %= mod;
+        while (exp > 0n) {
+            if (exp % 2n === 1n) res = (res * base) % mod;
+            base = (base * base) % mod;
+            exp /= 2n;
+        }
+        return res;
+    }
+    // Logic Functions
+    function generate() {
+        let p = BigInt(document.getElementById('p').value);
+        let q = BigInt(document.getElementById('q').value);  
+        n = p * q;  
+        let phi = (p - 1n) * (q - 1n);
+        e = 3n;
+        while (gcd(e, phi) !== 1n) e += 2n;
+        d = modInverse(e, phi);
+        let log = "";
+        log += `1. Compute n = p * q = ${p} * ${q} = <b>${n}</b><br>`;
+        log += `2. Compute φ(n) = (p-1)*(q-1) = ${p-1n} * ${q-1n} = <b>${phi}</b><br>`;
+        log += `3. Choose e such that gcd(e, φ)=1: <b>e = ${e}</b><br>`;
+        log += `4. Compute d (inverse of e mod φ): <b>d = ${d}</b>`; 
+        document.getElementById('gen-steps').innerHTML = log;
+        document.getElementById('key-out').innerHTML = `Public Key: (e=${e}, n=${n}) | Private Key: (d=${d}, n=${n})`;
+    }
+    function encrypt() {
+        if (!n) return alert("Generate keys first!");
+        let text = document.getElementById('msg').value.toUpperCase();
+        let cipherArr = [];
+        let log = "";
+        for (let char of text) {
+            let m = BigInt(alpha.indexOf(char));
+            if (m < 0n) continue;
+            let c = modPow(m, e, n);
+            cipherArr.push(c);
+            log += `Char '${char}'(${m}): ${m}^${e} mod ${n} = <b>${c}</b><br>`;
+        }
+        document.getElementById('enc-steps').innerHTML = log;
+        document.getElementById('cipher-out').innerText = cipherArr.join(", ");
+        document.getElementById('cipher-in').value = cipherArr.join(", ");
+    }
+    function decrypt() {
+        if (!d) return alert("Generate keys first!");
+        let input = document.getElementById('cipher-in').value;
+        let nums = input.split(",").map(s => BigInt(s.trim()));
+        let result = "";
+        let log = "";
+        for (let c of nums) {
+            let m = modPow(c, d, n);
+            let char = alpha[Number(m)] || "?";
+            result += char;
+            log += `Cipher ${c}: ${c}^${d} mod ${n} = <b>${m}</b> -> '${char}'<br>`;
+        }
+        document.getElementById('dec-steps').innerHTML = log;
+        document.getElementById('plain-out').innerText = result;
+    }
+</script>
+</body>
+</html>

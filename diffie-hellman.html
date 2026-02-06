@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Diffie-Hellman</title>
+    <style>
+        body { font-family: monospace; max-width: 700px; margin: 20px auto; background: #9ba4bc; }
+        .box { border: 2px solid #333; padding: 15px; margin-bottom: 10px; background: #fff; }
+        .log { font-size: 0.85rem; color: #444; background: #f0f0f0; padding: 10px; margin-top: 10px; border-left: 3px solid #000; }
+        input { width: 60px; padding: 5px; }
+        button { cursor: pointer; font-weight: bold; margin: 5px; }
+        .res { color: #d00000; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h2 text-align="center">Diffie-Hellman Key Exchange</h2>
+    <!-- Public Parameters -->
+    <div class="box">
+        <b>1. Public Parameters (P, G):</b><br>
+        Prime P: <input type="number" id="p" value="23"> 
+        Generator G: <input type="number" id="g" value="5">
+        <p><small>*P should be prime, G is a primitive root.</small></p>
+    </div>
+    <!-- Private Keys -->
+    <div class="box">
+        <b>2. Private Keys & Public Values:</b><br>
+        Alice Private (a): <input type="number" id="privA" value="6"> 
+        <button onclick="calcAlice()">Calc Alice Public (A)</button><br>  
+        Bob Private (b): <input type="number" id="privB" value="15"> 
+        <button onclick="calcBob()">Calc Bob Public (B)</button>  
+        <div id="step-key" class="log">Calculations will show here...</div>
+    </div>
+    <!-- Shared Secret -->
+    <div class="box">
+        <b>3. Final Shared Secret calculation:</b><br>
+        <button onclick="calcSecret()">Calculate Shared Secret</button>
+        <div id="step-secret" class="log">Final steps will show here...</div>
+        <p>Shared Secret: <span id="final-res" class="res">?</span></p>
+    </div>
+<script>
+    // Modular Exponentiation: (base^exp) % mod
+    function modPow(base, exp, mod) {
+        let res = 1n;
+        base = BigInt(base) % BigInt(mod);
+        exp = BigInt(exp);
+        let m = BigInt(mod);
+        while (exp > 0n) {
+            if (exp % 2n === 1n) res = (res * base) % m;
+            base = (base * base) % m;
+            exp = exp / 2n;
+        }
+        return res;
+    }
+    let A, B; // Global public values
+    function calcAlice() {
+        const p = document.getElementById('p').value;
+        const g = document.getElementById('g').value;
+        const a = document.getElementById('privA').value;
+        A = modPow(g, a, p);
+        document.getElementById('step-key').innerHTML += 
+            `Alice computes A = ${g}^${a} mod ${p} = <b>${A}</b><br>`;
+    }
+    function calcBob() {
+        const p = document.getElementById('p').value;
+        const g = document.getElementById('g').value;
+        const b = document.getElementById('privB').value;
+        B = modPow(g, b, p);
+        document.getElementById('step-key').innerHTML += 
+            `Bob computes B = ${g}^${b} mod ${p} = <b>${B}</b><br>`;
+    }
+    function calcSecret() {
+        const p = document.getElementById('p').value;
+        const a = document.getElementById('privA').value;
+        const b = document.getElementById('privB').value;
+        if (!A || !B) return alert("Calculate Public Values A and B first!");
+        // Alice computes: B^a mod p
+        let secretA = modPow(B, a, p);
+        // Bob computes: A^b mod p
+        let secretB = modPow(A, b, p);
+        let log = "";
+        log += `Alice receives B=${B}, computes Secret = ${B}^${a} mod ${p} = <b>${secretA}</b><br>`;
+        log += `Bob receives A=${A}, computes Secret = ${A}^${b} mod ${p} = <b>${secretB}</b>`;  
+        document.getElementById('step-secret').innerHTML = log;
+        document.getElementById('final-res').innerText = secretA;
+    }
+</script>
+</body>
+</html>

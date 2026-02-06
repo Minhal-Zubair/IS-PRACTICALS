@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>CRT</title>
+    <style>
+        body { font-family: monospace; max-width: 650px; margin: 20px auto; background: #fefae0; }
+        .box { border: 2px solid #606c38; padding: 15px; margin-bottom: 10px; background: #fff; }
+        .log { font-size: 0.85rem; background: #f1f1f1; padding: 10px; border-left: 4px solid #283618; margin-top: 10px; line-height: 1.6; }
+        input { width: 50px; padding: 5px; margin: 5px; }
+        button { cursor: pointer; font-weight: bold; padding: 8px 20px; background: #606c38; color: white; border: none; }
+        .res { color: #bc6c25; font-weight: bold; font-size: 1.2rem; }
+        .verify { color: #2a9d8f; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h2>Chinese Remainder Theorem</h2>
+    <div class="box">
+        <b>Enter Congruences:</b><br>
+        1. x ≡ <input type="number" id="a1" value="2"> mod <input type="number" id="m1" value="3"><br>
+        2. x ≡ <input type="number" id="a2" value="3"> mod <input type="number" id="m2" value="5"><br>
+        3. x ≡ <input type="number" id="a3" value="2"> mod <input type="number" id="m3" value="7"><br>
+        <button onclick="solveCRT()">Solve & Verify</button>
+    </div>
+    <div class="box">
+        <b>Step-by-Step Solution:</b>
+        <div id="step-log" class="log">Results will appear here...</div>
+        <p>Final Value of x: <span id="final-res" class="res">?</span></p> 
+        <div id="verify-log" class="log" style="background: #e9f5f2; border-left-color: #2a9d8f;">
+            Verification steps will appear here...
+        </div>
+    </div>
+<script>
+    // y.M = 1 (mod m) -> find y
+    function findInverse(M, m) {
+        M = M % m;
+        for (let y = 1n; y < m; y++) {
+            if ((M * y) % m === 1n) return y;
+        }
+        return 1n;
+    }
+    function solveCRT() {
+        let a = [ // Remainders
+            BigInt(document.getElementById('a1').value),
+            BigInt(document.getElementById('a2').value),
+            BigInt(document.getElementById('a3').value)
+        ];
+        let m = [ // Moduli
+            BigInt(document.getElementById('m1').value),
+            BigInt(document.getElementById('m2').value),
+            BigInt(document.getElementById('m3').value)
+        ];
+        // 1. Calculate Total Modulus M
+        let M_total = m[0] * m[1] * m[2];
+        let log = `1. Compute M = ${m[0]}*${m[1]}*${m[2]} = <b>${M_total}</b><br><br>`;
+        // 2. Calculate Mi and yi
+        let Mi = [], yi = [];
+        let sumParts = [];
+        let summation = 0n;
+        log += `<b>2. Partial Products (Mi) and Inverses (yi):</b><br>`;
+        for (let i = 0; i < 3; i++) {
+            Mi[i] = M_total / m[i];
+            yi[i] = findInverse(Mi[i], m[i]);  // Find inverse
+            log += `• M${i+1} = ${M_total}/${m[i]} = ${Mi[i]}; Inverse(${Mi[i]} mod ${m[i]}) = <b>${yi[i]}</b><br>`;         
+            // Store parts for the visual summation string
+            sumParts.push(`(${a[i]} * ${Mi[i]} * ${yi[i]})`);
+            summation += a[i] * Mi[i] * yi[i];
+        }
+        // 3. Show Summation expansion
+        log += `<br><b>3. Summation:</b><br>`;
+        log += `Sum = ${sumParts.join(" + ")}<br>`;
+        log += `Sum = <b>${summation}</b><br>`;
+        // 4. Final Result
+        let x = summation % M_total;
+        log += `<br><b>4. Final x:</b><br>`;
+        log += `x = ${summation} mod ${M_total} = <b>${x}</b>`;
+
+        document.getElementById('step-log').innerHTML = log;
+        document.getElementById('final-res').innerText = x;
+        // --- VERIFICATION STEP ---
+        let vLog = "<b>5. Verification:</b><br>";
+        for (let i = 0; i < 3; i++) {
+            let rem = x % m[i];
+            let status = (rem === a[i]) ? "✓ Match" : "✗ Error";
+            vLog += `${x} mod ${m[i]} = <b>${rem}</b> (Original a${i+1}=${a[i]}) <span class="verify">${status}</span><br>`;
+        }
+        document.getElementById('verify-log').innerHTML = vLog;
+    }
+</script>
+</body>
+</html>

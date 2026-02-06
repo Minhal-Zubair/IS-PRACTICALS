@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Playfair Cipher</title>
+    <style>
+        body { font-family: monospace; max-width: 700px; margin: 20px auto; background: #e2ece9; }
+        .box { border: 2px solid #333; padding: 15px; margin-bottom: 10px; background: #fff; }
+        .log { font-size: 0.85rem; color: #444; background: #f9f9f9; padding: 10px; margin-top: 10px; border-left: 3px solid #2d6a4f; }
+        table { border-collapse: collapse; margin: 10px 0; }
+        td { border: 1px solid #333; width: 30px; height: 30px; text-align: center; font-weight: bold; }
+        input { padding: 5px; margin: 5px 0; }
+        button { cursor: pointer; font-weight: bold; padding: 5px 10px; }
+        .res { color: #1b4332; font-weight: bold; word-break: break-all; }
+    </style>
+</head>
+<body>
+    <h2>Playfair Cipher Flow</h2>
+    <!-- Key Matrix -->
+    <div class="box">
+        <b>1. Key & Matrix:</b><br>
+        Key: <input type="text" id="key" value="MONARCHY">
+        <button onclick="generateMatrix()">Generate Matrix</button>
+        <div id="matrix-container"></div>
+    </div>
+    <!-- Processing -->
+    <div class="box">
+        <b>2. Encryption / Decryption:</b><br>
+        Message: <input type="text" id="input-text" value="INSTRUMENTS">
+        <button onclick="process(true)">Encrypt</button>
+        <button onclick="process(false)">Decrypt</button>
+        <div id="step-log" class="log">Steps will appear here...</div>
+        <p>Result: <span id="final-res" class="res">?</span></p>
+    </div>
+<script>
+    let matrix = [];
+    function generateMatrix() {
+        let key = document.getElementById('key').value.toUpperCase().replace(/J/g, "I");
+        let alphabet = "ABCDEFGHIKLMNOPQRSTUVWXYZ"; // No J
+        let content = [...new Set((key + alphabet).replace(/[^A-Z]/g, ""))];  
+        matrix = [];
+        let html = "<table>";
+        for (let i = 0; i < 5; i++) {
+            matrix[i] = [];
+            html += "<tr>";
+            for (let j = 0; j < 5; j++) {
+                matrix[i][j] = content[i * 5 + j];
+                html += `<td>${matrix[i][j]}</td>`;
+            }
+            html += "</tr>";
+        }
+        html += "</table>";
+        document.getElementById('matrix-container').innerHTML = html;
+    }
+    function findPos(char) {
+        for (let r = 0; r < 5; r++)
+            for (let c = 0; c < 5; c++)
+                if (matrix[r][c] === char) return [r, c];
+        return [0, 0];
+    }
+    function process(encrypt) {
+        if (matrix.length === 0) generateMatrix();
+        
+        let text = document.getElementById('input-text').value.toUpperCase().replace(/J/g, "I").replace(/[^A-Z]/g, "");
+        let pairs = [];
+        let log = "<b>Digraphs:</b> ";
+        // 1. Prepare Pairs
+        for (let i = 0; i < text.length; i += 2) {
+            let a = text[i];
+            let b = text[i + 1] || 'X';
+            if (a === b) { 
+                b = 'X'; 
+                i--; // Repeat current char with X
+            }
+            pairs.push(a + b);
+        }
+        log += pairs.join(" ") + "<br><br><b>Steps:</b><br>";
+        // 2. Apply Rules
+        let result = "";
+        let shift = encrypt ? 1 : 4; // Right 1 or Left 1 (4 mod 5)
+
+        pairs.forEach(pair => {
+            let [r1, c1] = findPos(pair[0]);
+            let [r2, c2] = findPos(pair[1]);
+            let out1, out2;
+            if (r1 === r2) { // Same Row
+                out1 = matrix[r1][(c1 + shift) % 5];
+                out2 = matrix[r2][(c2 + shift) % 5];
+                log += `${pair} -> Same Row -> ${out1}${out2}<br>`;
+            } else if (c1 === c2) { // Same Column
+                out1 = matrix[(r1 + shift) % 5][c1];
+                out2 = matrix[(r2 + shift) % 5][c2];
+                log += `${pair} -> Same Column -> ${out1}${out2}<br>`;
+            } else { // Rectangle
+                out1 = matrix[r1][c2];
+                out2 = matrix[r2][c1];
+                log += `${pair} -> Rectangle Corner -> ${out1}${out2}<br>`;
+            }
+            result += out1 + out2;
+        });
+        document.getElementById('step-log').innerHTML = log;
+        document.getElementById('final-res').innerText = result;
+    }
+    // Initialize on load
+    window.onload = generateMatrix;
+</script>
+</body>
+</html>

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Hill Cipher</title>
+    <style>
+        body { font-family: monospace; max-width: 700px; margin: 20px auto; background: #e0e1dd; }
+        .box { border: 2px solid #415a77; padding: 15px; margin-bottom: 10px; background: #fff; }
+        .log { font-size: 0.85rem; background: #f0f0f0; padding: 10px; border-left: 4px solid #1b263b; margin-top: 10px; line-height: 1.5; }
+        input { width: 40px; padding: 5px; text-align: center; }
+        button { cursor: pointer; font-weight: bold; padding: 5px 15px; background: #415a77; color: white; border: none; }
+        .res { color: #778da9; font-weight: bold; font-size: 1.1rem; }
+        table { display: inline-table; vertical-align: middle; border-collapse: collapse; margin: 0 5px; }
+        td { border: 1px solid #999; padding: 3px 6px; }
+    </style>
+</head>
+<body>
+    <h2>Hill Cipher (2x2 Matrix)</h2>
+    <!-- Key Matrix Input -->
+    <div class="box">
+        <b>1. Key Matrix (2x2):</b><br>
+        Row 1: <input type="number" id="k00" value="3"> <input type="number" id="k01" value="3"><br>
+        Row 2: <input type="number" id="k10" value="2"> <input type="number" id="k11" value="5"><br>
+        <small>*Determinant must be coprime to 26.</small>
+        <br><br>
+        <button onclick="calculateKeys()">Set Key & Calc Inverse</button>
+        <div id="key-log" class="log">Key details will appear here...</div>
+    </div>
+    <!-- Encryption -->
+    <div class="box">
+        <b>2. Encryption:</b><br>
+        Text: <input type="text" id="plain-in" value="HI" style="width:100px; text-align:left;">
+        <button onclick="process(true)">Encrypt</button>
+        <div id="enc-log" class="log">Steps...</div>
+        <p>Ciphertext: <span id="cipher-res" class="res">?</span></p>
+    </div>
+    <!-- Decryption -->
+    <div class="box">
+        <b>3. Decryption:</b><br>
+        Cipher: <input type="text" id="cipher-in" style="width:100px; text-align:left;">
+        <button onclick="process(false)">Decrypt</button>
+        <div id="dec-log" class="log">Steps...</div>
+        <p>Plaintext: <span id="plain-res" class="res">?</span></p>
+    </div>
+<script>
+    const alpha = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    let K = [[0,0],[0,0]];     // Key Matrix
+    let K_inv = [[0,0],[0,0]]; // Inverse Matrix
+    // Proper Modulo function (handles negatives)
+    const mod = (n, m) => ((n % m) + m) % m;
+    // Modular Inverse 
+    function modInverse(a, m) {
+        a = mod(a, m);
+        for (let x = 1; x < m; x++) {
+            if (mod(a * x, m) === 1) return x;
+        }
+        return -1;
+    }
+    function calculateKeys() {
+        // 1. Get Inputs
+        let k00 = parseInt(document.getElementById('k00').value);
+        let k01 = parseInt(document.getElementById('k01').value);
+        let k10 = parseInt(document.getElementById('k10').value);
+        let k11 = parseInt(document.getElementById('k11').value);
+        K = [[k00, k01], [k10, k11]];
+        // 2. Calculate Determinant: (ad - bc)
+        let det = (k00 * k11) - (k01 * k10);
+        let detMod = mod(det, 26);
+        // 3. Check Validity
+        let detInv = modInverse(detMod, 26);
+        let log = `<b>Key Matrix K:</b> [${k00}, ${k01}] [${k10}, ${k11}]<br>`;
+        log += `Determinant = (${k00}*${k11}) - (${k01}*${k10}) = ${det}<br>`;
+        log += `Det mod 26 = <b>${detMod}</b><br>`;
+        if (detInv === -1) {
+            log += `<span style="color:red">Error: Det(${detMod}) has no inverse mod 26. Invalid Key!</span>`;
+            document.getElementById('key-log').innerHTML = log;
+            return;
+        }
+        log += `Inverse of Det (${detMod}^-1) = <b>${detInv}</b><br><br>`;
+        // 4. Calculate Inverse Matrix K^-1
+        // Formula: DetInv * [ d, -b ]
+        //                    [ -c, a ]    
+        // Adjugate elements
+        let i00 = k11;          // d
+        let i01 = -k01;         // -b
+        let i10 = -k10;         // -c
+        let i11 = k00;          // a
+        // Multiply by DetInv and Mod 26
+        K_inv[0][0] = mod(i00 * detInv, 26);
+        K_inv[0][1] = mod(i01 * detInv, 26);
+        K_inv[1][0] = mod(i10 * detInv, 26);
+        K_inv[1][1] = mod(i11 * detInv, 26);
+        log += `<b>Inverse Matrix Calculation:</b><br>`;
+        log += `1. Adjugate: [${i00}, ${i01}] [${i10}, ${i11}]<br>`;
+        log += `2. Multiply by ${detInv} mod 26:<br>`;
+        log += `<b>K_inv:</b> [${K_inv[0][0]}, ${K_inv[0][1]}] [${K_inv[1][0]}, ${K_inv[1][1]}]`;
+        document.getElementById('key-log').innerHTML = log;
+    }
+    function process(isEncrypt) {
+        let input = document.getElementById(isEncrypt ? 'plain-in' : 'cipher-in').value.toUpperCase().replace(/[^A-Z]/g, "");    
+        // Padding if odd length
+        if (input.length % 2 !== 0) input += "X";
+        let matrix = isEncrypt ? K : K_inv;
+        let result = "";
+        let log = "";
+        // Process pairs
+        for (let i = 0; i < input.length; i += 2) {
+            let p1 = alpha.indexOf(input[i]);
+            let p2 = alpha.indexOf(input[i+1]);
+            // Matrix Multiplication [C1]   [k00 k01] [P1]
+            //                      [C2] = [k10 k11] [P2]
+            let c1 = mod((matrix[0][0] * p1) + (matrix[0][1] * p2), 26);
+            let c2 = mod((matrix[1][0] * p1) + (matrix[1][1] * p2), 26);
+            let char1 = alpha[c1];
+            let char2 = alpha[c2];
+            result += char1 + char2;
+            log += `Pair '${input[i]}${input[i+1]}' (${p1}, ${p2}):<br>`;
+            log += `Top: (${matrix[0][0]}*${p1} + ${matrix[0][1]}*${p2}) mod 26 = <b>${c1}</b> (${char1})<br>`;
+            log += `Bot: (${matrix[1][0]}*${p1} + ${matrix[1][1]}*${p2}) mod 26 = <b>${c2}</b> (${char2})<br>---<br>`;
+        }
+        if (isEncrypt) {
+            document.getElementById('enc-log').innerHTML = log;
+            document.getElementById('cipher-res').innerText = result;
+            document.getElementById('cipher-in').value = result;
+        } else {
+            document.getElementById('dec-log').innerHTML = log;
+            document.getElementById('plain-res').innerText = result;
+        }
+    }
+</script>
+</body>
+</html>
